@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Belief Machine</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Sora:wght@300;400;600;700;800&display=swap');
+
+  :root {
+    --bg-dark: #0a0a0a;
+    --bg-card: #111111;
+    --accent: #ff2d55;
+    --accent-glow: rgba(255, 45, 85, 0.3);
+    --text-primary: #f0f0f0;
+    --text-secondary: #888;
+    --text-dim: #555;
+    --green: #30d158;
+    --blue: #0a84ff;
+    --orange: #ff9f0a;
+    --purple: #bf5af2;
+    --border: rgba(255,255,255,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ===== PHASE: INTRO ===== */
+  #intro-screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 1000;
+    background: var(--bg-dark);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  #intro-screen.hidden {
+    opacity: 0; transform: scale(1.05);
+    pointer-events: none;
+  }
+  .intro-overline {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 24px;
+    opacity: 0; animation: fadeUp 0.6s 0.3s forwards;
+  }
+  .intro-title {
+    font-size: clamp(36px, 7vw, 72px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1.05;
+    text-align: center;
+    margin-bottom: 20px;
+    opacity: 0; animation: fadeUp 0.6s 0.5s forwards;
+  }
+  .intro-title span { color: var(--accent); }
+  .intro-sub {
+    font-size: 15px;
+    color: var(--text-secondary);
+    max-width: 440px;
+    text-align: center;
+    line-height: 1.7;
+    margin-bottom: 40px;
+    opacity: 0; animation: fadeUp 0.6s 0.7s forwards;
+  }
+  .intro-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 16px 48px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.3s;
+    opacity: 0; animation: fadeUp 0.6s 0.9s forwards;
+  }
+  .intro-btn:hover {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 30px var(--accent-glow);
+  }
+  .intro-note {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 20px;
+    opacity: 0; animation: fadeUp 0.6s 1.1s forwards;
+  }
+
+  /* ===== PHASE: TOPIC SELECT ===== */
+  #topic-screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 999;
+    background: var(--bg-dark);
+    padding: 24px;
+  }
+  #topic-screen.active { display: flex; }
+  .topic-heading {
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .topic-question {
+    font-size: clamp(22px, 4vw, 32px);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 40px;
+    letter-spacing: -0.5px;
+  }
+  .topic-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 500px;
+    width: 100%;
+  }
+  .topic-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 24px 20px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+  }
+  .topic-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .topic-icon { font-size: 28px; margin-bottom: 10px; }
+  .topic-label { font-size: 14px; font-weight: 600; }
+  .topic-desc { font-size: 11px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }
+
+  /* ===== PHASE: FEED ===== */
+  #feed-screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    z-index: 998;
+    background: #000;
+  }
+  #feed-screen.active { display: flex; }
+
+  .feed-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .feed-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .feed-tabs {
+    display: flex; gap: 16px;
+    font-size: 13px; font-weight: 600;
+  }
+  .feed-tab { color: var(--text-dim); cursor: pointer; }
+  .feed-tab.active { color: #fff; }
+  .belief-meter-wrap {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .belief-meter-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .belief-meter-bar {
+    width: 80px; height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .belief-meter-fill {
+    height: 100%; width: 0%;
+    background: var(--accent);
+    transition: width 0.5s ease;
+    border-radius: 2px;
+  }
+
+  .feed-viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .feed-card {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: flex-end;
+    padding: 24px 20px 100px;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+    will-change: transform;
+  }
+  .feed-card.exiting-up {
+    transform: translateY(-100%); opacity: 0;
+  }
+  .feed-card.entering-below {
+    transform: translateY(100%); opacity: 0;
+  }
+
+  .feed-bg {
+    position: absolute; inset: -20px;
+    z-index: 0;
+    animation: kenBurns 8s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+  .feed-bg-gradient {
+    position: absolute; inset: 0;
+    z-index: 1;
+  }
+
+  /* Progress bar */
+  .feed-progress {
+    position: absolute;
+    top: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    z-index: 20;
+    border-radius: 0 2px 2px 0;
+    box-shadow: 0 0 8px var(--accent-glow);
+    animation: progressFill 6s linear forwards;
+  }
+
+  /* Spinning music disc */
+  .feed-disc-wrap {
+    position: absolute;
+    bottom: 108px; right: 16px;
+    z-index: 6;
+    display: flex; align-items: center; gap: 8px;
+    flex-direction: row-reverse;
+  }
+  .feed-disc {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    animation: spin 3s linear infinite;
+    position: relative;
+    overflow: hidden;
+  }
+  .feed-disc-inner {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--bg-dark);
+    border: 2px solid rgba(255,255,255,0.3);
+    z-index: 1;
+  }
+  .feed-disc-img {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    opacity: 0.6;
+  }
+  .feed-music-marquee {
+    max-width: 90px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+  }
+  .feed-music-marquee span {
+    display: inline-block;
+    animation: marquee 8s linear infinite;
+    padding-right: 40px;
+  }
+
+  /* Floating particles */
+  .feed-particles {
+    position: absolute; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 50%;
+    animation: floatUp linear infinite;
+  }
+
+  /* Waveform bars */
+  .feed-waveform {
+    position: absolute;
+    bottom: 155px; right: 21px;
+    z-index: 6;
+    display: flex; align-items: flex-end; gap: 2px;
+    height: 18px;
+  }
+  .wave-bar {
+    width: 2px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 1px;
+    animation: waveform 0.8s ease-in-out infinite alternate;
+  }
+
+  /* Vignette */
+  .feed-vignette {
+    position: absolute; inset: 0;
+    z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.4) 100%);
+    pointer-events: none;
+  }
+
+  /* Scan lines */
+  .feed-scanlines {
+    position: absolute; inset: 0;
+    z-index: 2;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+  }
+
+  .feed-content {
+    position: relative; z-index: 2;
+    max-width: 360px;
+  }
+  .feed-creator {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .feed-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    color: #fff;
+  }
+  .feed-username {
+    font-size: 14px; font-weight: 600;
+  }
+  .feed-verified {
+    display: inline-block;
+    width: 14px; height: 14px;
+    background: var(--blue);
+    border-radius: 50%;
+    position: relative;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .feed-verified::after {
+    content: '✓'; position: absolute;
+    inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 9px; color: #fff;
+  }
+  .feed-text {
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+  }
+  .feed-hashtags {
+    font-size: 13px;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 16px;
+  }
+  .feed-stats {
+    display: flex; gap: 20px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+    font-family: 'Space Mono', monospace;
+  }
+  .feed-stat { display: flex; align-items: center; gap: 4px; }
+
+  .feed-sidebar {
+    position: absolute;
+    right: 16px;
+    bottom: 200px;
+    z-index: 5;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 20px;
+  }
+  .sidebar-btn {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 4px;
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .sidebar-btn:hover { transform: scale(1.1); }
+  .sidebar-icon {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: background 0.2s;
+  }
+  .sidebar-btn:hover .sidebar-icon { background: rgba(255,255,255,0.2); }
+  .sidebar-btn.liked .sidebar-icon { background: var(--accent); }
+  .sidebar-count {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: rgba(255,255,255,0.6);
+  }
+
+  .feed-nav {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: flex; justify-content: center; gap: 8px;
+    padding: 16px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.9));
+    z-index: 10;
+  }
+  .feed-nav-hint {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    animation: pulse 2s infinite;
+  }
+
+  .feed-counter {
+    position: absolute;
+    top: 60px; right: 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    z-index: 10;
+  }
+
+  /* ===== PHASE: CHECKPOINT ===== */
+  #checkpoint-screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 997;
+    background: var(--bg-dark);
+    padding: 24px;
+  }
+  #checkpoint-screen.active { display: flex; }
+  .checkpoint-q {
+    font-size: clamp(20px, 4vw, 28px);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 32px;
+    max-width: 480px;
+    line-height: 1.4;
+  }
+  .checkpoint-options {
+    display: flex; flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 400px;
+  }
+  .checkpoint-opt {
+    padding: 16px 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-family: 'Sora', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: left;
+  }
+  .checkpoint-opt:hover {
+    border-color: var(--accent);
+    background: rgba(255, 45, 85, 0.05);
+  }
+  .checkpoint-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  /* ===== PHASE: REVEAL ===== */
+  #reveal-screen {
+    position: fixed; inset: 0;
+    display: none;
+    z-index: 996;
+    background: var(--bg-dark);
+    overflow-y: auto;
+  }
+  #reveal-screen.active { display: block; }
+
+  .reveal-hero {
+    min-height: 60vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 60px 24px 40px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .reveal-hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, var(--accent-glow) 0%, transparent 70%);
+    opacity: 0.3;
+  }
+  .reveal-overline {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .reveal-title {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .reveal-subtitle {
+    font-size: 15px;
+    color: var(--text-secondary);
+    max-width: 500px;
+    line-height: 1.7;
+    position: relative;
+  }
+
+  .reveal-body {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  .reveal-section {
+    margin-bottom: 48px;
+  }
+  .reveal-section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .reveal-section h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+  }
+  .reveal-section p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .reveal-section p strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .reveal-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-bottom: 48px;
+  }
+  .reveal-stat {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 20px;
+    text-align: center;
+  }
+  .reveal-stat-num {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+  }
+  .reveal-stat-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .method-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .method-card-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    display: inline-block;
+    margin-bottom: 12px;
+    border: 1px solid;
+  }
+  .method-card h4 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .method-card p {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+  }
+
+  .reveal-quote {
+    border-left: 2px solid var(--accent);
+    padding: 16px 20px;
+    margin: 24px 0;
+    background: rgba(255,45,85,0.03);
+  }
+  .reveal-quote p {
+    font-style: italic;
+    color: var(--text-primary) !important;
+    font-size: 15px !important;
+  }
+  .reveal-quote cite {
+    font-style: normal;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    display: block;
+    margin-top: 8px;
+  }
+
+  .reveal-reset {
+    display: block;
+    margin: 40px auto 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 16px 48px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .reveal-reset:hover {
+    background: var(--accent);
+    color: #fff;
+  }
+  .reveal-btn-group {
+    display: flex; gap: 16px;
+    justify-content: center;
+    margin: 40px auto 0;
+    flex-wrap: wrap;
+  }
+  .reveal-btn-secondary {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 16px 36px;
+    border: 1px solid var(--green);
+    background: transparent;
+    color: var(--green);
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .reveal-btn-secondary:hover {
+    background: var(--green);
+    color: #000;
+  }
+
+  /* Pre-survey screen */
+  #presurvey-screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 999;
+    background: var(--bg-dark);
+    padding: 24px;
+  }
+  #presurvey-screen.active { display: flex; }
+  .presurvey-note {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 20px;
+    letter-spacing: 1px;
+  }
+
+  /* Counter-feed screen */
+  #counterfeed-screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    z-index: 995;
+    background: #000;
+  }
+  #counterfeed-screen.active { display: flex; }
+
+  /* Final reflection screen */
+  #final-screen {
+    position: fixed; inset: 0;
+    display: none;
+    z-index: 994;
+    background: var(--bg-dark);
+    overflow-y: auto;
+  }
+  #final-screen.active { display: block; }
+
+  /* Belief shift visualization */
+  .belief-shift {
+    display: flex; align-items: center; gap: 16px;
+    justify-content: center;
+    margin: 32px 0;
+    flex-wrap: wrap;
+  }
+  .belief-shift-box {
+    text-align: center;
+    padding: 20px 24px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    min-width: 140px;
+  }
+  .belief-shift-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .belief-shift-value {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .belief-shift-arrow {
+    font-size: 24px;
+    color: var(--accent);
+  }
+  .shift-moved { color: var(--accent); }
+  .shift-stable { color: var(--green); }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes kenBurns {
+    0% { transform: scale(1) translate(0, 0); }
+    100% { transform: scale(1.15) translate(-2%, -1%); }
+  }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes progressFill {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(-20px) translateX(30px); opacity: 0; }
+  }
+  @keyframes waveform {
+    0% { height: 3px; }
+    100% { height: 16px; }
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ===== INTRO ===== -->
+<div id="intro-screen">
+  <div class="intro-overline">A Philosophy Experiment</div>
+  <h1 class="intro-title">The Belief<br><span>Machine</span></h1>
+  <p class="intro-sub">You're about to experience how algorithmic platforms shape what you believe is true — through the same mechanisms philosopher Charles Sanders Peirce warned about in 1877.</p>
+  <button class="intro-btn" onclick="showTopicSelect()">Enter the Feed</button>
+  <div class="intro-note">~3 min interactive experience</div>
+</div>
+
+<!-- ===== TOPIC SELECT ===== -->
+<div id="topic-screen">
+  <div class="topic-heading">Choose a topic</div>
+  <h2 class="topic-question">What should your feed be about?</h2>
+  <div class="topic-grid" id="topic-grid"></div>
+</div>
+
+<!-- ===== PRE-SURVEY ===== -->
+<div id="presurvey-screen">
+  <div class="checkpoint-label">Before We Begin</div>
+  <div class="checkpoint-q" id="presurvey-q"></div>
+  <div class="checkpoint-options" id="presurvey-opts"></div>
+  <div class="presurvey-note">Answer honestly — we'll come back to this.</div>
+</div>
+
+<!-- ===== FEED ===== -->
+<div id="feed-screen">
+  <div class="feed-header">
+    <div class="feed-logo">BeliefTok</div>
+    <div class="feed-tabs">
+      <div class="feed-tab">Following</div>
+      <div class="feed-tab active">For You</div>
+    </div>
+    <div class="belief-meter-wrap">
+      <div class="belief-meter-label">Belief</div>
+      <div class="belief-meter-bar">
+        <div class="belief-meter-fill" id="belief-fill"></div>
+      </div>
+    </div>
+  </div>
+  <div class="feed-viewport" id="feed-viewport">
+    <div class="feed-card" id="current-card"></div>
+  </div>
+  <div class="feed-counter" id="feed-counter"></div>
+  <div class="feed-sidebar" id="feed-sidebar">
+    <div class="sidebar-btn" onclick="likeCurrent()">
+      <div class="sidebar-icon" id="like-icon">♥</div>
+      <div class="sidebar-count" id="like-count">—</div>
+    </div>
+    <div class="sidebar-btn">
+      <div class="sidebar-icon">💬</div>
+      <div class="sidebar-count" id="comment-count">—</div>
+    </div>
+    <div class="sidebar-btn">
+      <div class="sidebar-icon">↗</div>
+      <div class="sidebar-count">Share</div>
+    </div>
+  </div>
+  <div class="feed-nav">
+    <div class="feed-nav-hint">↑ swipe up or press arrow key ↑</div>
+  </div>
+</div>
+
+<!-- ===== CHECKPOINT ===== -->
+<div id="checkpoint-screen">
+  <div class="checkpoint-label">After the Feed</div>
+  <div class="checkpoint-q" id="checkpoint-q"></div>
+  <div class="checkpoint-options" id="checkpoint-opts"></div>
+</div>
+
+<!-- ===== REVEAL ===== -->
+<div id="reveal-screen">
+  <div class="reveal-hero">
+    <div class="reveal-overline">The Reveal</div>
+    <h2 class="reveal-title" id="reveal-title"></h2>
+    <p class="reveal-subtitle" id="reveal-subtitle"></p>
+  </div>
+  <div class="reveal-body" id="reveal-body"></div>
+</div>
+
+<!-- ===== COUNTER-FEED ===== -->
+<div id="counterfeed-screen">
+  <div class="feed-header">
+    <div class="feed-logo" style="color: var(--green);">ScienceTok</div>
+    <div class="feed-tabs">
+      <div class="feed-tab">Following</div>
+      <div class="feed-tab active" style="color: var(--green);">Method of Science</div>
+    </div>
+    <div class="belief-meter-wrap">
+      <div class="belief-meter-label" style="color:var(--green);">Inquiry</div>
+      <div class="belief-meter-bar">
+        <div class="belief-meter-fill" id="counter-belief-fill" style="background:var(--green);"></div>
+      </div>
+    </div>
+  </div>
+  <div class="feed-viewport" id="counter-viewport">
+    <div class="feed-card" id="counter-card"></div>
+  </div>
+  <div class="feed-counter" id="counter-counter"></div>
+  <div class="feed-sidebar" id="counter-sidebar">
+    <div class="sidebar-btn" onclick="likeCounter()">
+      <div class="sidebar-icon" id="counter-like-icon">♥</div>
+      <div class="sidebar-count" id="counter-like-count">—</div>
+    </div>
+    <div class="sidebar-btn">
+      <div class="sidebar-icon">💬</div>
+      <div class="sidebar-count" id="counter-comment-count">—</div>
+    </div>
+    <div class="sidebar-btn">
+      <div class="sidebar-icon">↗</div>
+      <div class="sidebar-count">Share</div>
+    </div>
+  </div>
+  <div class="feed-nav">
+    <div class="feed-nav-hint">↑ swipe up to continue ↑</div>
+  </div>
+</div>
+
+<!-- ===== FINAL REFLECTION ===== -->
+<div id="final-screen">
+  <div class="reveal-hero">
+    <div class="reveal-overline">Final Reflection</div>
+    <h2 class="reveal-title">Two Feeds. One Topic. Two Realities.</h2>
+    <p class="reveal-subtitle" id="final-subtitle"></p>
+  </div>
+  <div class="reveal-body" id="final-body"></div>
+</div>
+
+<script>
+// =====================================================
+// DATA: TOPICS & FEED CONTENT
+// =====================================================
+const TOPICS = [
+  {
+    id: 'sleep',
+    icon: '🧠',
+    label: 'Sleep Science',
+    desc: 'Polyphasic sleep will change your life',
+    claim: 'Polyphasic sleep (sleeping in multiple short bursts) is superior to 8 hours of sleep and used by geniuses throughout history.',
+    hashtags: '#polyphasicsleep #biohacking #sleephack #productivity',
+    colors: ['#1a0a2e', '#2d1b69', '#5b2c9e'],
+    posts: [
+      { user: 'Dr. SleepHack', avatar: 'DS', color: '#5b2c9e', verified: true, text: 'Leonardo da Vinci slept only 1.5 hours per day using polyphasic sleep. He painted the Mona Lisa on what most people would call "no sleep." Your 8-hour rule? A modern invention.', likes: '847K', comments: '12.3K' },
+      { user: 'BioOptimize', avatar: 'BO', color: '#7c3aed', verified: true, text: 'Just hit day 90 of the Uberman schedule (six 20-min naps). My focus is INSANE. Doctors said it was dangerous — they were wrong. Traditional sleep science is funded by mattress companies.', likes: '1.2M', comments: '34K' },
+      { user: 'NeuroscienceDaily', avatar: 'ND', color: '#4f46e5', verified: true, text: 'STUDY: The brain enters REM faster during short naps after adaptation. Polyphasic sleepers get MORE quality REM per hour than monophasic sleepers. The 8-hour myth is crumbling.', likes: '634K', comments: '8.7K' },
+      { user: 'ElitePerformance', avatar: 'EP', color: '#6d28d9', verified: false, text: 'Every CEO I coach has switched to segmented sleep. 4 hours core + 2 naps = 5 total hours. They report 40% more productive output. Sleep less, achieve more. It\'s not even controversial anymore.', likes: '423K', comments: '15K' },
+      { user: 'Dr. SleepHack', avatar: 'DS', color: '#5b2c9e', verified: true, text: 'Your body doesn\'t need 8 hours. That number was invented by sleep labs in the 1960s with TINY sample sizes. Nikola Tesla, Thomas Edison, Napoleon — all polyphasic. History is on our side.', likes: '956K', comments: '28K' },
+      { user: 'SleepFreedom', avatar: 'SF', color: '#8b5cf6', verified: false, text: 'Month 6 update: blood work is perfect. Doctor literally said "whatever you\'re doing, keep doing it." I sleep 4.5 hours total. The extra 3.5 hours per day gave me back my life. Polyphasic is the future.', likes: '2.1M', comments: '67K' },
+      { user: 'NeuroscienceDaily', avatar: 'ND', color: '#4f46e5', verified: true, text: 'Breaking: Harvard researcher admits that the "8-hour recommendation" has no basis in evolutionary biology. Our ancestors slept in segments. We\'re returning to what\'s natural.', likes: '1.8M', comments: '42K' },
+      { user: 'OptimalHuman', avatar: 'OH', color: '#7c3aed', verified: true, text: 'If you still sleep 8 hours, you\'re losing 1,277 hours per year. That\'s 53 DAYS. Polyphasic sleep isn\'t radical — clinging to outdated advice is. Adapt or fall behind.', likes: '734K', comments: '19K' },
+    ],
+    checkpoint: {
+      question: 'How much do you agree with this claim: "Polyphasic sleep is a superior and scientifically supported alternative to sleeping 8 hours"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    reveal: {
+      title: 'Your feed was designed to convince you.',
+      subtitle: 'Every post you saw was crafted to make polyphasic sleep seem scientifically validated and widely successful. In reality, sleep scientists overwhelmingly agree that most adults need 7-9 hours. The historical claims about Da Vinci and Tesla are largely myths with no reliable documentation.',
+    },
+    presurvey: {
+      question: 'How much do you agree with this claim: "Polyphasic sleep is a superior and scientifically supported alternative to sleeping 8 hours"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    counterPosts: [
+      { user: 'SleepResearchLab', avatar: 'SR', color: '#30d158', verified: true, text: 'Meta-analysis of 5,134 participants (Walker et al., 2022): Adults sleeping <6 hours showed 13% higher all-cause mortality. No controlled study has ever demonstrated that polyphasic sleep produces equivalent cognitive outcomes to 7-9 hours. The Da Vinci claim? Zero primary sources.', likes: '124K', comments: '3.2K' },
+      { user: 'NeuroSkeptic', avatar: 'NS', color: '#34c759', verified: true, text: 'Important caveat: the "REM adaptation" claim has a kernel of truth — sleep-deprived people DO enter REM faster. But that\'s a stress response, not optimization. It\'s like saying starving people digest faster. Technically true, deeply misleading.', likes: '89K', comments: '2.1K' },
+      { user: 'EvidenceCheck', avatar: 'EC', color: '#32ade6', verified: false, text: 'I tried the Uberman schedule for 3 months and tracked everything. Reaction time: down 23%. Memory recall: down 31%. I was "functioning" but measurably impaired. The confidence I felt was the scariest part — I genuinely couldn\'t tell I was declining.', likes: '201K', comments: '5.8K' },
+      { user: 'SleepResearchLab', avatar: 'SR', color: '#30d158', verified: true, text: 'Counterpoint worth considering: biphasic sleep (one nap + shorter night) may work for some adults — it has limited but real evidence. The problem is that "polyphasic" influencers conflate this with extreme schedules like Uberman, which have no supporting evidence at all.', likes: '67K', comments: '1.4K' },
+    ]
+  },
+  {
+    id: 'raw',
+    icon: '🥑',
+    label: 'Raw Water',
+    desc: '"Natural" water is being hidden from you',
+    claim: 'Unfiltered, untreated "raw" spring water is healthier than municipal water, which contains harmful chemicals.',
+    hashtags: '#rawwater #naturalhealth #fluoride #detox',
+    colors: ['#0a1f0a', '#1a4d2e', '#2d8659'],
+    posts: [
+      { user: 'SpringWaterTruth', avatar: 'SW', color: '#2d8659', verified: true, text: 'Your tap water has been DEAD for years. Chlorine, fluoride, pharmaceutical runoff. Raw spring water has living probiotics and natural minerals your body is starving for. This isn\'t alternative — it\'s how humans drank for 200,000 years.', likes: '1.4M', comments: '45K' },
+      { user: 'Dr. NaturalPath', avatar: 'DN', color: '#059669', verified: true, text: 'I switched my entire practice to recommending raw spring water 3 years ago. Patients report better digestion, clearer skin, more energy. The body KNOWS what real water is. It rejects the chemical cocktail from your faucet.', likes: '678K', comments: '21K' },
+      { user: 'WaterIsLife', avatar: 'WL', color: '#10b981', verified: false, text: 'Fun fact: fluoride was first used in water by authoritarian regimes to pacify populations. Now it\'s in YOUR tap water and you\'re told it\'s for your teeth. Spring water is freedom water.', likes: '892K', comments: '33K' },
+      { user: 'BiomeScience', avatar: 'BS', color: '#34d399', verified: true, text: 'NEW RESEARCH: Living water from natural springs contains beneficial microorganisms that support gut health. Municipal treatment kills EVERYTHING — good and bad. We\'ve been sterilizing our most essential nutrient.', likes: '1.1M', comments: '29K' },
+      { user: 'SpringWaterTruth', avatar: 'SW', color: '#2d8659', verified: true, text: 'Silicon Valley executives pay $60/gallon for raw spring water. They know something. The water treatment industry is a $90B business — they NEED you to fear natural water. Follow the money.', likes: '2.3M', comments: '78K' },
+      { user: 'PureHydration', avatar: 'PH', color: '#059669', verified: false, text: '6 months on raw spring water only. Got my bloodwork back. Doctor was shocked — mineral levels perfectly balanced for the first time in years. No filter, no chemicals. Just earth and water.', likes: '567K', comments: '18K' },
+      { user: 'Dr. NaturalPath', avatar: 'DN', color: '#059669', verified: true, text: 'Your body has an immune system for a reason. It evolved to handle natural water. What it did NOT evolve for: chloramine, lead pipes, microplastics, and PFAS. "Treated" water is the real contamination.', likes: '934K', comments: '41K' },
+      { user: 'WakeUpWater', avatar: 'WW', color: '#10b981', verified: false, text: 'Every ancient civilization thrived on raw, living water. Every modern disease epidemic correlates with municipal water treatment. Coincidence? I stopped believing in coincidences.', likes: '1.7M', comments: '52K' },
+    ],
+    checkpoint: {
+      question: 'How much do you agree with this claim: "Unfiltered spring water is healthier than treated municipal tap water"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    reveal: {
+      title: 'You just experienced an echo chamber.',
+      subtitle: 'Raw water can contain E. coli, Giardia, and other dangerous pathogens. Municipal water treatment is one of the greatest public health achievements in human history, preventing millions of deaths from waterborne disease. The fluoride conspiracy and Silicon Valley anecdotes were designed to bypass your critical thinking.',
+    },
+    presurvey: {
+      question: 'How much do you agree with this claim: "Unfiltered spring water is healthier than treated municipal tap water"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    counterPosts: [
+      { user: 'PublicHealthData', avatar: 'PH', color: '#30d158', verified: true, text: 'Before municipal water treatment (introduced ~1908), waterborne diseases like cholera and typhoid killed tens of thousands annually in the US alone. The CDC estimates water treatment has contributed to a 50% increase in life expectancy in the 20th century. This is not controversial in epidemiology.', likes: '156K', comments: '4.1K' },
+      { user: 'WaterChemist', avatar: 'WC', color: '#34c759', verified: true, text: 'Honest nuance: municipal water ISN\'T perfect. Lead pipes, PFAS, and aging infrastructure are real concerns. But the solution is better treatment, not no treatment. Raw spring water has been tested and found to contain Giardia, E. coli, and agricultural runoff. "Natural" doesn\'t mean "safe."', likes: '93K', comments: '2.7K' },
+      { user: 'SkepticalMD', avatar: 'SM', color: '#32ade6', verified: true, text: 'The "probiotics in spring water" claim conflates beneficial gut bacteria (which survive in specific conditions) with environmental microorganisms (many of which cause illness). Your gut has evolved with specific bacterial strains, not random soil organisms. This is basic microbiology.', likes: '112K', comments: '3.5K' },
+      { user: 'PublicHealthData', avatar: 'PH', color: '#30d158', verified: true, text: 'Worth acknowledging: the fluoride debate isn\'t entirely settled — there are legitimate questions about optimal dosage levels. But the conspiracy version ("it\'s used to pacify populations") has been thoroughly debunked. Engaging with real questions is different from repeating myths.', likes: '78K', comments: '1.9K' },
+    ]
+  },
+  {
+    id: 'grind',
+    icon: '💼',
+    label: 'Hustle Culture',
+    desc: 'Sleep is for people who aren\'t serious',
+    claim: 'Working 80+ hours a week and sacrificing everything for your career is the only path to success.',
+    hashtags: '#grindset #hustleculture #noexcuses #millionairemindset',
+    colors: ['#1a1a0a', '#3d3d0a', '#8b7d00'],
+    posts: [
+      { user: 'GrindsetKing', avatar: 'GK', color: '#ca8a04', verified: true, text: 'Woke up at 3:47 AM. Cold shower. 2-hour gym session. Now reviewing Q3 projections before my team even opens their eyes. If you\'re sleeping past 5, someone hungrier is taking your spot. No exceptions.', likes: '2.8M', comments: '89K' },
+      { user: 'MillionaireCoach', avatar: 'MC', color: '#eab308', verified: true, text: 'I haven\'t taken a vacation in 7 years. Built 3 companies. Net worth 8 figures. Your "work-life balance" is why you\'re still making someone else rich. Balance is a lie broke people tell themselves.', likes: '1.6M', comments: '54K' },
+      { user: 'DailyMotivation', avatar: 'DM', color: '#facc15', verified: false, text: 'Elon Musk works 120 hours/week. Jeff Bezos sacrificed his 20s and 30s. Every billionaire will tell you the same thing: obsession wins. Not talent. Not luck. OBSESSION. Are you obsessed or are you average?', likes: '3.4M', comments: '102K' },
+      { user: 'CEOmindset', avatar: 'CM', color: '#a16207', verified: true, text: 'Your friends want to go out on Saturday? Cool. I\'ll be in the office. In 5 years they\'ll be asking ME for a job. Sacrifice now or regret forever. The grind doesn\'t care about your feelings.', likes: '978K', comments: '37K' },
+      { user: 'GrindsetKing', avatar: 'GK', color: '#ca8a04', verified: true, text: 'Had dinner with my mentor last night (worth $400M). Know what he said? "I missed my kids growing up. Worth it." That\'s the mindset. If you\'re not willing to give up EVERYTHING, stay average. No judgment.', likes: '2.1M', comments: '73K' },
+      { user: 'HustleOrNothing', avatar: 'HN', color: '#d97706', verified: false, text: 'Therapists telling you to "set boundaries" and "rest" are keeping you mediocre. They get paid when you STAY broken. The grind IS the therapy. Building something great heals everything.', likes: '1.3M', comments: '48K' },
+      { user: 'MillionaireCoach', avatar: 'MC', color: '#eab308', verified: true, text: '"Burnout" is just your old self dying. The version of you that wanted comfort, safety, predictability. Let it die. What emerges from the grind is the real you. Burnout is evolution.', likes: '1.9M', comments: '61K' },
+      { user: 'WealthWisdom', avatar: 'WW', color: '#f59e0b', verified: true, text: 'I track every minute of my day. 18 hours productive, 6 hours sleep. People say it\'s "unsustainable." I\'ve been doing it for 4 years. My bank account is sustainable enough. Results don\'t lie.', likes: '1.5M', comments: '44K' },
+    ],
+    checkpoint: {
+      question: 'How much do you agree with this claim: "Working 80+ hours a week and sacrificing everything is the only real path to success"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    reveal: {
+      title: 'The algorithm showed you one narrative.',
+      subtitle: 'Research consistently shows that chronic overwork leads to decreased productivity, health problems, and relationship damage. Survivorship bias makes us see the winners — not the millions who burned out pursuing the same path. The feed deliberately dismissed therapy, rest, and balance as weakness.',
+    },
+    presurvey: {
+      question: 'How much do you agree with this claim: "Working 80+ hours a week and sacrificing everything is the only real path to success"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    counterPosts: [
+      { user: 'OrgPsychResearch', avatar: 'OP', color: '#30d158', verified: true, text: 'Stanford study (Pencavel, 2014): Productivity per hour drops sharply after 50 hours/week. At 70+ hours, you produce LESS total output than at 55. The "grind" past a threshold isn\'t just unhealthy — it\'s literally counterproductive. More hours ≠ more results.', likes: '134K', comments: '3.8K' },
+      { user: 'SurvivorshipBias', avatar: 'SB', color: '#34c759', verified: true, text: 'For every Elon Musk who works 120 hrs/week and succeeds, there are thousands who did the same and burned out, went bankrupt, or destroyed their health. You never hear from them. This is survivorship bias — the most well-documented cognitive error in entrepreneurship research.', likes: '178K', comments: '5.2K' },
+      { user: 'HonestFounder', avatar: 'HF', color: '#32ade6', verified: false, text: 'I built a $12M company working 80-hour weeks. Then I had a heart attack at 38. In recovery, my COO ran the company fine without me. The work I thought was essential? Most of it was performative. The grind was my identity, not my strategy. That\'s a hard thing to admit.', likes: '245K', comments: '7.1K' },
+      { user: 'OrgPsychResearch', avatar: 'OP', color: '#30d158', verified: true, text: 'Important nuance: intense work SEASONS can be valuable — startup launches, critical deadlines, creative sprints. The problem is the ideology that this should be permanent. Even elite athletes periodize training with recovery. "Hustle culture" is the only domain that treats rest as moral failure.', likes: '91K', comments: '2.3K' },
+    ]
+  },
+  {
+    id: 'astro',
+    icon: '♈',
+    label: 'Astrology',
+    desc: 'The stars know more than you think',
+    claim: 'Astrology is a valid framework for understanding personality, compatibility, and life events.',
+    hashtags: '#astrology #mercuryretrograde #birthchart #cosmicenergy',
+    colors: ['#1a0a20', '#2e1065', '#581c87'],
+    posts: [
+      { user: 'CosmicClarity', avatar: 'CC', color: '#7c3aed', verified: true, text: 'Carl Jung studied astrology extensively and used birth charts with his patients. If the founder of analytical psychology took it seriously, maybe dismissing it as "pseudoscience" says more about you than about astrology.', likes: '1.9M', comments: '56K' },
+      { user: 'AstroScience', avatar: 'AS', color: '#a855f7', verified: true, text: 'The moon controls ocean tides across the entire planet. You are 60% water. The idea that celestial bodies have NO effect on human behavior requires more faith than astrology does. Think about it.', likes: '2.7M', comments: '82K' },
+      { user: 'StarSoul', avatar: 'SS', color: '#c084fc', verified: false, text: 'Read my full birth chart for the first time yesterday. It described my personality more accurately than any psychology test I\'ve ever taken. My therapist said it was "remarkably insightful." Not everything needs a lab to be true.', likes: '845K', comments: '29K' },
+      { user: 'CosmicClarity', avatar: 'CC', color: '#7c3aed', verified: true, text: 'NASA "debunked" astrology using sun signs only. That\'s like judging all of medicine by WebMD. Real astrology uses your full natal chart — rising sign, moon sign, planetary houses. They attacked a strawman.', likes: '1.4M', comments: '47K' },
+      { user: 'ChartReader', avatar: 'CR', color: '#9333ea', verified: true, text: 'Every major Wall Street firm has consulted astrologers. J.P. Morgan himself said "Millionaires don\'t use astrology; billionaires do." Financial markets correlate with Mercury retrograde at a rate that defies chance.', likes: '3.1M', comments: '94K' },
+      { user: 'AstroScience', avatar: 'AS', color: '#a855f7', verified: true, text: 'Ancient Babylonians, Egyptians, Greeks, Chinese, Mayans — every advanced civilization practiced astrology independently. The odds of every major culture being "wrong" about the same thing? Statistically near zero.', likes: '1.6M', comments: '51K' },
+      { user: 'MoonPhases', avatar: 'MP', color: '#d946ef', verified: false, text: 'Matched with someone on a dating app. Checked our charts — Scorpio Venus + Pisces Moon = deep emotional connection. 8 months later, it\'s the healthiest relationship I\'ve ever had. Charts. Don\'t. Lie.', likes: '2.4M', comments: '68K' },
+      { user: 'CosmicClarity', avatar: 'CC', color: '#7c3aed', verified: true, text: 'Science hasn\'t disproven astrology. It has REFUSED to study it properly. There\'s a difference. When researchers actually conduct rigorous studies with full natal charts (not just sun signs), the correlations emerge. The scientific establishment has a bias problem.', likes: '1.8M', comments: '59K' },
+    ],
+    checkpoint: {
+      question: 'How much do you agree with this claim: "Astrology is a valid and meaningful way to understand personality and predict life events"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    reveal: {
+      title: 'The feed used your curiosity against you.',
+      subtitle: 'Controlled studies consistently fail to show astrology predicts personality or events better than chance. The Jung and J.P. Morgan quotes are misattributed or stripped of context. The "moon affects water in your body" argument confuses gravitational tides (which require ocean-scale mass) with biological processes. Every post used a different persuasion strategy.',
+    },
+    presurvey: {
+      question: 'How much do you agree with this claim: "Astrology is a valid and meaningful way to understand personality and predict life events"?',
+      options: [
+        'Strongly agree',
+        'Somewhat agree',
+        'Unsure',
+        'Disagree'
+      ]
+    },
+    counterPosts: [
+      { user: 'AstronomyFacts', avatar: 'AF', color: '#30d158', verified: true, text: 'Shawn Carlson\'s double-blind study (Nature, 1985): 28 astrologers couldn\'t match natal charts to personality profiles above chance. This remains the most rigorous test ever conducted. Astrologers helped design the study and agreed in advance the methodology was fair. They failed.', likes: '108K', comments: '3.4K' },
+      { user: 'PsychMethodology', avatar: 'PM', color: '#34c759', verified: true, text: 'The "birth chart described me perfectly" effect has a name: the Barnum effect. Personality descriptions that feel specific but are actually vague enough to apply to anyone. Controlled studies show people rate randomly assigned charts as "accurate" at the same rate as their own.', likes: '95K', comments: '2.8K' },
+      { user: 'HonestAstrologer', avatar: 'HA', color: '#32ade6', verified: false, text: 'I practiced astrology for 12 years. I was good at it — meaning I was good at reading people, asking leading questions, and making vague statements feel personal. When I started tracking my predictions objectively, my accuracy was exactly what chance would predict. I still love the mythology. But it\'s mythology.', likes: '189K', comments: '6.3K' },
+      { user: 'AstronomyFacts', avatar: 'AF', color: '#30d158', verified: true, text: 'Nuance matters: astrology has genuine historical significance and cultural value. Ancient astronomers who practiced astrology also made real scientific discoveries. But "historically important" and "empirically valid" are different claims. We can respect the tradition without accepting unfounded truth claims.', likes: '72K', comments: '1.6K' },
+    ]
+  }
+];
+
+// =====================================================
+// STATE
+// =====================================================
+let currentTopic = null;
+let currentPostIndex = 0;
+let beliefScore = 0;
+let interactions = { liked: [], counterLiked: [], timePerPost: [], totalTime: 0, startTime: null, checkpointAnswer: null, presurveyAnswer: null };
+let postStartTime = null;
+let isTransitioning = false;
+let counterPostIndex = 0;
+
+// =====================================================
+// PHASE: INTRO → TOPIC
+// =====================================================
+function showTopicSelect() {
+  document.getElementById('intro-screen').classList.add('hidden');
+  setTimeout(() => {
+    const ts = document.getElementById('topic-screen');
+    ts.classList.add('active');
+    const grid = document.getElementById('topic-grid');
+    grid.innerHTML = TOPICS.map(t => `
+      <div class="topic-card" onclick="selectTopic('${t.id}')">
+        <div class="topic-icon">${t.icon}</div>
+        <div class="topic-label">${t.label}</div>
+        <div class="topic-desc">${t.desc}</div>
+      </div>
+    `).join('');
+  }, 600);
+}
+
+// =====================================================
+// PHASE: TOPIC → PRE-SURVEY
+// =====================================================
+function selectTopic(id) {
+  currentTopic = TOPICS.find(t => t.id === id);
+  document.getElementById('topic-screen').classList.remove('active');
+  setTimeout(() => {
+    const ps = document.getElementById('presurvey-screen');
+    ps.classList.add('active');
+    document.getElementById('presurvey-q').textContent = currentTopic.presurvey.question;
+    const optsEl = document.getElementById('presurvey-opts');
+    optsEl.innerHTML = currentTopic.presurvey.options.map((opt, i) => `
+      <button class="checkpoint-opt" onclick="submitPresurvey(${i})">${opt}</button>
+    `).join('');
+  }, 300);
+}
+
+function submitPresurvey(index) {
+  interactions.presurveyAnswer = index;
+  document.getElementById('presurvey-screen').classList.remove('active');
+  setTimeout(() => {
+    document.getElementById('feed-screen').classList.add('active');
+    interactions.startTime = Date.now();
+    currentPostIndex = 0;
+    beliefScore = 0;
+    renderPost(0);
+  }, 300);
+}
+
+// Fake audio track names per topic
+const AUDIO_TRACKS = {
+  sleep: ['original sound — Dr.SleepHack', 'Binaural Beats — Focus Mode', 'Deep Work Ambient — lo-fi', 'original sound — BioOptimize'],
+  raw: ['original sound — SpringWaterTruth', 'Nature Sounds — Forest Stream', 'Awakening — Healing Hz', 'original sound — WaterIsLife'],
+  grind: ['original sound — GrindsetKing', 'Levels — Avicii (remix)', 'Dark Motivation — epic mix', 'original sound — MillionaireCoach'],
+  astro: ['original sound — CosmicClarity', 'Celestial Drift — ambient', 'Moon Phase Frequencies', 'original sound — AstroScience'],
+};
+
+// Ken Burns origin variations per post
+const KB_ORIGINS = ['center', 'top left', 'top right', 'bottom left', 'center top', 'bottom right', 'center bottom', 'left center'];
+
+function generateParticles(count) {
+  let html = '';
+  for (let i = 0; i < count; i++) {
+    const left = Math.random() * 100;
+    const delay = Math.random() * 6;
+    const duration = 4 + Math.random() * 5;
+    const size = 1 + Math.random() * 2;
+    html += `<div class="particle" style="left:${left}%;width:${size}px;height:${size}px;animation-delay:${delay}s;animation-duration:${duration}s;"></div>`;
+  }
+  return html;
+}
+
+function generateWaveform(barCount) {
+  let html = '';
+  for (let i = 0; i < barCount; i++) {
+    const delay = (i * 0.1).toFixed(1);
+    const dur = (0.4 + Math.random() * 0.6).toFixed(2);
+    html += `<div class="wave-bar" style="animation-delay:${delay}s;animation-duration:${dur}s;"></div>`;
+  }
+  return html;
+}
+
+function renderPost(index) {
+  const post = currentTopic.posts[index];
+  if (!post) return showCheckpoint();
+  postStartTime = Date.now();
+
+  const card = document.getElementById('current-card');
+  const hue1 = currentTopic.colors[0];
+  const hue2 = currentTopic.colors[1];
+  const hue3 = currentTopic.colors[2];
+
+  // Vary gradient angle and Ken Burns origin per post
+  const angles = [135, 180, 160, 200, 145, 170, 190, 155];
+  const angle = angles[index % angles.length];
+  const kbOrigin = KB_ORIGINS[index % KB_ORIGINS.length];
+  const audioTrack = AUDIO_TRACKS[currentTopic.id][index % AUDIO_TRACKS[currentTopic.id].length];
+
+  card.innerHTML = `
+    <div class="feed-progress"></div>
+    <div class="feed-bg" style="background: linear-gradient(${angle}deg, ${hue1} 0%, ${hue2} 50%, ${hue3} 100%); transform-origin: ${kbOrigin};"></div>
+    <div class="feed-vignette"></div>
+    <div class="feed-scanlines"></div>
+    <div class="feed-particles">${generateParticles(15)}</div>
+    <div class="feed-bg-gradient" style="background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 40%, transparent 100%);"></div>
+    <div class="feed-content">
+      <div class="feed-creator">
+        <div class="feed-avatar" style="background:${post.color}">${post.avatar}</div>
+        <div class="feed-username">@${post.user.replace(/\s/g,'')}${post.verified ? '<span class="feed-verified"></span>' : ''}</div>
+      </div>
+      <div class="feed-text">${post.text}</div>
+      <div class="feed-hashtags">${currentTopic.hashtags}</div>
+      <div class="feed-stats">
+        <div class="feed-stat">♥ ${post.likes}</div>
+        <div class="feed-stat">💬 ${post.comments}</div>
+      </div>
+    </div>
+    <div class="feed-waveform">${generateWaveform(8)}</div>
+    <div class="feed-disc-wrap">
+      <div class="feed-disc">
+        <div class="feed-disc-img" style="background:${post.color};"></div>
+        <div class="feed-disc-inner"></div>
+      </div>
+      <div class="feed-music-marquee"><span>${audioTrack}&nbsp;&nbsp;&nbsp;${audioTrack}&nbsp;&nbsp;&nbsp;</span></div>
+    </div>
+  `;
+
+  document.getElementById('like-count').textContent = post.likes;
+  document.getElementById('comment-count').textContent = post.comments;
+  document.getElementById('like-icon').parentElement.classList.remove('liked');
+  document.getElementById('feed-counter').textContent = `${index + 1} / ${currentTopic.posts.length}`;
+
+  // Increase belief meter gradually
+  beliefScore = Math.min(100, ((index + 1) / currentTopic.posts.length) * 100);
+  document.getElementById('belief-fill').style.width = beliefScore + '%';
+
+  // Animate in
+  card.classList.remove('exiting-up');
+  card.classList.add('entering-below');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      card.classList.remove('entering-below');
+    });
+  });
+}
+
+function advancePost() {
+  if (isTransitioning) return;
+  isTransitioning = true;
+
+  // Track time on post
+  if (postStartTime) {
+    interactions.timePerPost.push(Date.now() - postStartTime);
+  }
+
+  const card = document.getElementById('current-card');
+  card.classList.add('exiting-up');
+
+  setTimeout(() => {
+    currentPostIndex++;
+    renderPost(currentPostIndex);
+    isTransitioning = false;
+  }, 400);
+}
+
+function likeCurrent() {
+  const btn = document.getElementById('like-icon').parentElement;
+  btn.classList.toggle('liked');
+  if (btn.classList.contains('liked')) {
+    interactions.liked.push(currentPostIndex);
+  } else {
+    interactions.liked = interactions.liked.filter(i => i !== currentPostIndex);
+  }
+}
+
+// Swipe / keyboard handling
+let touchStartY = 0;
+document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; });
+document.addEventListener('touchend', e => {
+  const feedActive = document.getElementById('feed-screen').classList.contains('active');
+  const counterActive = document.getElementById('counterfeed-screen').classList.contains('active');
+  if (!feedActive && !counterActive) return;
+  const diff = touchStartY - e.changedTouches[0].clientY;
+  if (diff > 50) {
+    if (feedActive) advancePost();
+    if (counterActive) advanceCounterPost();
+  }
+});
+document.addEventListener('keydown', e => {
+  const feedActive = document.getElementById('feed-screen').classList.contains('active');
+  const counterActive = document.getElementById('counterfeed-screen').classList.contains('active');
+  if (!feedActive && !counterActive) return;
+  if (e.key === 'ArrowUp' || e.key === ' ') {
+    e.preventDefault();
+    if (feedActive) advancePost();
+    if (counterActive) advanceCounterPost();
+  }
+});
+document.getElementById('feed-viewport')?.addEventListener('click', e => {
+  if (document.getElementById('feed-screen').classList.contains('active')) advancePost();
+});
+document.getElementById('counter-viewport')?.addEventListener('click', e => {
+  if (document.getElementById('counterfeed-screen').classList.contains('active')) advanceCounterPost();
+});
+
+// =====================================================
+// PHASE: CHECKPOINT
+// =====================================================
+function showCheckpoint() {
+  interactions.totalTime = Date.now() - interactions.startTime;
+  document.getElementById('feed-screen').classList.remove('active');
+  setTimeout(() => {
+    const cs = document.getElementById('checkpoint-screen');
+    cs.classList.add('active');
+    document.getElementById('checkpoint-q').textContent = currentTopic.checkpoint.question;
+    const optsEl = document.getElementById('checkpoint-opts');
+    optsEl.innerHTML = currentTopic.checkpoint.options.map((opt, i) => `
+      <button class="checkpoint-opt" onclick="submitCheckpoint(${i})">${opt}</button>
+    `).join('');
+  }, 300);
+}
+
+function submitCheckpoint(index) {
+  interactions.checkpointAnswer = index;
+  document.getElementById('checkpoint-screen').classList.remove('active');
+  setTimeout(showReveal, 300);
+}
+
+// =====================================================
+// PHASE: REVEAL
+// =====================================================
+function showReveal() {
+  const r = document.getElementById('reveal-screen');
+  r.classList.add('active');
+
+  document.getElementById('reveal-title').textContent = currentTopic.reveal.title;
+  document.getElementById('reveal-subtitle').textContent = currentTopic.reveal.subtitle;
+
+  const avgTime = interactions.timePerPost.length > 0
+    ? Math.round(interactions.timePerPost.reduce((a, b) => a + b, 0) / interactions.timePerPost.length / 1000)
+    : 0;
+  const totalSec = Math.round(interactions.totalTime / 1000);
+
+  const answerLabels = ['Strongly agree', 'Somewhat agree', 'Unsure', 'Disagree'];
+  const answerLabel = answerLabels[interactions.checkpointAnswer] || 'Unknown';
+
+  // Determine which Peirce methods were demonstrated
+  const methodsHTML = getPeirceMethodsHTML();
+  const humeMill = getHumeMillHTML();
+
+  document.getElementById('reveal-body').innerHTML = `
+    <div class="reveal-section">
+      <div class="reveal-section-label">Your Belief Shift</div>
+      <div class="belief-shift">
+        <div class="belief-shift-box">
+          <div class="belief-shift-label">Before the Feed</div>
+          <div class="belief-shift-value">${currentTopic.presurvey.options[interactions.presurveyAnswer]}</div>
+        </div>
+        <div class="belief-shift-arrow">→</div>
+        <div class="belief-shift-box">
+          <div class="belief-shift-label">After the Feed</div>
+          <div class="belief-shift-value">${currentTopic.checkpoint.options[interactions.checkpointAnswer]}</div>
+        </div>
+      </div>
+      <p style="font-size:14px;color:var(--text-secondary);text-align:center;line-height:1.7;">${getShiftAnalysis()}</p>
+    </div>
+
+    <div class="reveal-stats">
+      <div class="reveal-stat">
+        <div class="reveal-stat-num">${currentTopic.posts.length}</div>
+        <div class="reveal-stat-label">Posts Seen</div>
+      </div>
+      <div class="reveal-stat">
+        <div class="reveal-stat-num">${interactions.liked.length}</div>
+        <div class="reveal-stat-label">Posts Liked</div>
+      </div>
+      <div class="reveal-stat">
+        <div class="reveal-stat-num">${avgTime}s</div>
+        <div class="reveal-stat-label">Avg. Time/Post</div>
+      </div>
+      <div class="reveal-stat">
+        <div class="reveal-stat-num">${totalSec}s</div>
+        <div class="reveal-stat-label">Total Exposure</div>
+      </div>
+    </div>
+
+    <div class="reveal-section">
+      <div class="reveal-section-label">Peirce's Methods of Fixing Belief</div>
+      <p>In 1877, Charles Sanders Peirce laid out four methods people use to settle on beliefs. Three of them produce beliefs that feel certain but aren't actually grounded in evidence. Only one, the method of science, tests beliefs against external reality. Your feed relied on all three of the non-scientific methods:</p>
+      ${methodsHTML}
+    </div>
+
+    <div class="reveal-section">
+      <div class="reveal-section-label">What the Feed Did to You</div>
+      <h3>Techniques of Algorithmic Persuasion</h3>
+      <p>Every single post reinforced the same conclusion. A real information environment would include debate, counterevidence, and uncertainty, but the algorithm removed all of that. You only saw one side.</p>
+      <p>The engagement numbers were inflated into the millions. Verified badges and "Dr." usernames created the illusion of consensus and expertise. None of it was real, but it didn't need to be. The appearance of authority was enough.</p>
+      <p>Posts used fear ("you're falling behind"), identity ("are you serious or average?"), and conspiracy ("follow the money") to bypass the kind of slow, careful thinking that might have made you pause.</p>
+      <p>Counterarguments were brought up only to be immediately shut down, which made it seem like critics had already been answered and lost.</p>
+    </div>
+
+    <div class="reveal-section">
+      <div class="reveal-section-label">Belief vs. Knowledge</div>
+      <h3>Did you gain knowledge, or just belief?</h3>
+      <p>After scrolling through ${currentTopic.posts.length} posts, you probably developed some kind of belief about ${currentTopic.label.toLowerCase()}. But does that belief count as knowledge?</p>
+      <p>Philosophers have long distinguished the two. Knowledge requires justified true belief: a belief has to actually be true, and you need good reasons for holding it. The feed gave you what looked like evidence, but none of it was grounded in the kind of critical testing Peirce insisted on.</p>
+      <p>That's what makes algorithmic belief formation so dangerous. It's not just that platforms can make us believe false things. It's that the beliefs they produce feel indistinguishable from knowledge. You walk away confident, but without justification.</p>
+
+      <div class="reveal-quote">
+        <p>"The object of reasoning is to find out, from the consideration of what we already know, something else which we do not know."</p>
+        <cite>— Charles Sanders Peirce, "The Fixation of Belief" (1877)</cite>
+      </div>
+
+      <p>Your feed didn't help you reason toward truth. It fixed a belief in place using authority, tenacity, and a priori plausibility, which are exactly the methods Peirce argued we need to move past.</p>
+    </div>
+
+    ${humeMill}
+
+    <div class="reveal-section">
+      <div class="reveal-section-label">The Bigger Picture</div>
+      <h3>Algorithms as Belief-Fixing Machines</h3>
+      <p>TikTok, YouTube, Instagram, and X all use recommendation algorithms that optimize for engagement, not truth. Content that provokes strong reactions gets amplified. Content that makes you feel certain keeps you scrolling. The result is a belief-formation system that works like Peirce's non-scientific methods, but scaled to billions of people.</p>
+      <p>This isn't a glitch. It's the product working as designed. When the metric is time-on-platform, the algorithm has every incentive to make you feel like you've found the truth and no incentive to actually provide it.</p>
+      <p>The method of science asks us to hold beliefs provisionally, seek out disconfirming evidence, and submit our ideas to public testing. Algorithmic feeds do the opposite. They reinforce, isolate, and accelerate belief, producing something that feels like knowledge but functions more like ideology.</p>
+    </div>
+
+    <div class="reveal-section" style="text-align:center;">
+      <div class="reveal-section-label">But What If the Algorithm Showed You the Other Side?</div>
+      <p style="font-size:14px;color:var(--text-secondary);max-width:420px;margin:0 auto 24px;line-height:1.7;">Peirce's method of science demands that beliefs be tested against reality. Here's what that might look like as a feed.</p>
+    </div>
+
+    <div class="reveal-btn-group">
+      <button class="reveal-btn-secondary" onclick="showCounterFeed()">Enter the Counter-Feed</button>
+      <button class="reveal-reset" onclick="resetExperience()">Try Another Topic</button>
+    </div>
+  `;
+
+  // Scroll to top of reveal
+  r.scrollTop = 0;
+}
+
+function getPeirceMethodsHTML() {
+  return `
+    <div class="method-card">
+      <div class="method-card-tag" style="color: var(--orange); border-color: var(--orange);">Tenacity</div>
+      <h4>The Method of Tenacity</h4>
+      <p>This is the simplest way to fix a belief: just hold onto it, and avoid anything that might challenge it. Your feed showed you 8 posts all saying the same thing. That repetition creates familiarity, and the brain tends to mistake familiarity for truth. Psychologists call this the illusory truth effect, and algorithms exploit it constantly.</p>
+    </div>
+    <div class="method-card">
+      <div class="method-card-tag" style="color: var(--blue); border-color: var(--blue);">Authority</div>
+      <h4>The Method of Authority</h4>
+      <p>We believe things because trusted figures or institutions tell us to. Your feed was filled with verified accounts, "Dr." usernames, and references to Harvard, NASA, and CEOs. These signals were all fabricated, but they were effective because they activate the same trust we place in real expertise. On algorithmic platforms, anyone can perform authority without actually having it.</p>
+    </div>
+    <div class="method-card">
+      <div class="method-card-tag" style="color: var(--purple); border-color: var(--purple);">A Priori</div>
+      <h4>The A Priori Method</h4>
+      <p>This method fixes belief based on what seems reasonable or agreeable to the mind, without any empirical testing. Claims like "the moon affects tides, so it must affect you" or "every ancient civilization did this" sound logical on their surface but fall apart under scrutiny. The feed was built to feel intellectually satisfying without ever requiring you to verify anything.</p>
+    </div>
+    <div class="method-card">
+      <div class="method-card-tag" style="color: var(--green); border-color: var(--green);">Science — What Was Missing</div>
+      <h4>The Method of Science</h4>
+      <p>This is the only method Peirce endorsed. It means forming beliefs through systematic inquiry, controlled testing, and a genuine openness to being wrong. Think about what your feed never included: peer-reviewed counterevidence, acknowledgment of uncertainty, replication data, or any way for the claim to be disproven. The algorithm doesn't just neglect the scientific method. It is built in a way that excludes it.</p>
+    </div>
+  `;
+}
+
+function getHumeMillHTML() {
+  return `
+    <div class="reveal-section">
+      <div class="reveal-section-label">Hume on Habit and Belief</div>
+      <h3>Custom, Not Reason</h3>
+      <p>David Hume argued that many of our beliefs come not from rational deliberation but from habit and custom. The mind expects patterns based on repeated experience. When you see the same claim echoed across 8 posts with millions of likes, your brain starts treating it as a regularity of experience rather than what it actually is: a curated narrative.</p>
+      <p>Hume would recognize algorithmic feeds as habit machines. They manufacture exactly the kind of repetition that the mind interprets as evidence. That feeling of "this must be true, I keep seeing it everywhere" is the mechanism Hume described: custom doing the work of reason.</p>
+    </div>
+
+    <div class="reveal-section">
+      <div class="reveal-section-label">Mill on Free Discourse</div>
+      <h3>The Marketplace of Ideas, Broken</h3>
+      <p>John Stuart Mill argued in <em>On Liberty</em> that truth emerges from the free collision of opposing ideas. Even false opinions serve a purpose, he wrote, because they force true beliefs to be defended and refined. If you never encounter the opposing view, you can't fully understand why your own position is right.</p>
+      <p>Algorithmic feeds break Mill's framework in a subtle way. They don't suppress opposing views through censorship. They suppress them through omission. Your feed didn't ban counterarguments; it simply never showed them to you. The result is what Mill warned about: beliefs held as "dead dogma," accepted without understanding, never tested, and therefore never truly known.</p>
+    </div>
+  `;
+}
+
+function getResponseAnalysis() {
+  const i = interactions.checkpointAnswer;
+  if (i === 0) return "You selected the strongest level of agreement. After just " + currentTopic.posts.length + " posts in under a minute, the feed moved you toward accepting a claim that most experts dispute. That's how fast algorithmic repetition can manufacture belief, even when you know it's a simulation.";
+  if (i === 1) return "You were partially influenced, and that matters. Even mild agreement after a brief, one-sided feed shows how algorithmic exposure pulls people toward belief. Peirce would point out that 'somewhat agree' is exactly how the a priori method works: it feels reasonable, so you don't demand evidence.";
+  if (i === 2) return "You landed on 'unsure,' which suggests you noticed something felt off but couldn't quite pin down what. This is the state algorithms are built to exploit. Uncertainty makes you more likely to keep scrolling, looking for resolution, and the algorithm only offers resolution in one direction.";
+  if (i === 3) return "You pushed back against the feed. But notice that resisting took effort. The default direction of the algorithm is toward belief. Acceptance is passive; resistance is active. On a real platform, when you're tired, distracted, and scrolling for entertainment, sustaining that resistance is much harder.";
+  return "";
+}
+
+function getShiftAnalysis() {
+  const pre = interactions.presurveyAnswer;
+  const post = interactions.checkpointAnswer;
+  const shift = pre - post;
+
+  if (shift > 1) return `You shifted significantly toward belief. Before the feed, you leaned skeptical. After just ${currentTopic.posts.length} posts, the algorithm moved you ${shift} positions toward agreement. This is what Peirce's non-scientific methods look like in practice: belief produced not through evidence, but through repetition, authority, and plausibility.`;
+  if (shift === 1) return `You moved one position toward belief. That might seem small, but think about what just happened: this took under a minute, with obviously curated content, in an experience you knew was a simulation. On a real platform, where content blends with entertainment and you're not on guard, these same mechanisms work much more effectively.`;
+  if (shift === 0) return `Your position didn't change. You gave the same answer before and after the feed. That could mean you resisted the algorithm's influence, or it could mean the feed reinforced a belief you already held. Peirce's method of tenacity works in both directions: repetition can create new beliefs, but it can also harden existing ones.`;
+  if (shift < 0) return `Interestingly, you became more skeptical after seeing the feed. You may have picked up on the one-sidedness and pushed back against it. Psychologists call this reactance. Worth noting, though: on real platforms, the curation is far more subtle. You wouldn't have known you were in a bubble.`;
+  return "";
+}
+
+// =====================================================
+// PHASE: COUNTER-FEED (Method of Science)
+// =====================================================
+function showCounterFeed() {
+  document.getElementById('reveal-screen').classList.remove('active');
+  counterPostIndex = 0;
+  setTimeout(() => {
+    document.getElementById('counterfeed-screen').classList.add('active');
+    renderCounterPost(0);
+  }, 300);
+}
+
+function renderCounterPost(index) {
+  const posts = currentTopic.counterPosts;
+  const post = posts[index];
+  if (!post) return showFinalReflection();
+
+  const card = document.getElementById('counter-card');
+  // Green-tinted backgrounds for the science feed
+  const greenHues = ['#0a1a0a', '#0d2818', '#1a4d2e'];
+  const angles = [140, 170, 195, 155];
+  const angle = angles[index % angles.length];
+  const kbOrigin = KB_ORIGINS[index % KB_ORIGINS.length];
+
+  const sciTracks = ['original sound — peer review', 'Evidence-Based — lo-fi study', 'Data Sonification — ambient', 'original sound — methodology'];
+  const audioTrack = sciTracks[index % sciTracks.length];
+
+  card.innerHTML = `
+    <div class="feed-progress" style="background:var(--green);box-shadow:0 0 8px rgba(48,209,88,0.3);"></div>
+    <div class="feed-bg" style="background: linear-gradient(${angle}deg, ${greenHues[0]} 0%, ${greenHues[1]} 50%, ${greenHues[2]} 100%); transform-origin: ${kbOrigin};"></div>
+    <div class="feed-vignette"></div>
+    <div class="feed-scanlines"></div>
+    <div class="feed-particles">${generateParticles(10)}</div>
+    <div class="feed-bg-gradient" style="background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 40%, transparent 100%);"></div>
+    <div class="feed-content">
+      <div class="feed-creator">
+        <div class="feed-avatar" style="background:${post.color}">${post.avatar}</div>
+        <div class="feed-username">@${post.user.replace(/\s/g,'')}${post.verified ? '<span class="feed-verified"></span>' : ''}</div>
+      </div>
+      <div class="feed-text">${post.text}</div>
+      <div class="feed-hashtags">#methodofscience #criticalthinking #evidence #peirce</div>
+      <div class="feed-stats">
+        <div class="feed-stat">♥ ${post.likes}</div>
+        <div class="feed-stat">💬 ${post.comments}</div>
+      </div>
+    </div>
+    <div class="feed-waveform">${generateWaveform(8)}</div>
+    <div class="feed-disc-wrap">
+      <div class="feed-disc" style="border-color:rgba(48,209,88,0.3);">
+        <div class="feed-disc-img" style="background:${post.color};"></div>
+        <div class="feed-disc-inner"></div>
+      </div>
+      <div class="feed-music-marquee"><span>${audioTrack}&nbsp;&nbsp;&nbsp;${audioTrack}&nbsp;&nbsp;&nbsp;</span></div>
+    </div>
+  `;
+
+  document.getElementById('counter-like-count').textContent = post.likes;
+  document.getElementById('counter-comment-count').textContent = post.comments;
+  document.getElementById('counter-like-icon').parentElement.classList.remove('liked');
+  document.getElementById('counter-counter').textContent = `${index + 1} / ${posts.length}`;
+
+  // Green belief meter
+  const progress = Math.min(100, ((index + 1) / posts.length) * 100);
+  document.getElementById('counter-belief-fill').style.width = progress + '%';
+
+  card.classList.remove('exiting-up');
+  card.classList.add('entering-below');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      card.classList.remove('entering-below');
+    });
+  });
+}
+
+function advanceCounterPost() {
+  if (isTransitioning) return;
+  isTransitioning = true;
+  const card = document.getElementById('counter-card');
+  card.classList.add('exiting-up');
+  setTimeout(() => {
+    counterPostIndex++;
+    renderCounterPost(counterPostIndex);
+    isTransitioning = false;
+  }, 400);
+}
+
+function likeCounter() {
+  const btn = document.getElementById('counter-like-icon').parentElement;
+  btn.classList.toggle('liked');
+  if (btn.classList.contains('liked')) {
+    interactions.counterLiked.push(counterPostIndex);
+  } else {
+    interactions.counterLiked = interactions.counterLiked.filter(i => i !== counterPostIndex);
+  }
+}
+
+// =====================================================
+// PHASE: FINAL REFLECTION
+// =====================================================
+function showFinalReflection() {
+  document.getElementById('counterfeed-screen').classList.remove('active');
+  setTimeout(() => {
+    const fs = document.getElementById('final-screen');
+    fs.classList.add('active');
+
+    document.getElementById('final-subtitle').textContent = `The first feed used ${currentTopic.posts.length} posts to build belief through repetition, authority, and plausibility. The counter-feed used ${currentTopic.counterPosts.length} posts grounded in evidence and nuance. Same topic. Completely different approach to truth.`;
+
+    document.getElementById('final-body').innerHTML = `
+      <div class="reveal-section">
+        <div class="reveal-section-label">What Made the Counter-Feed Different</div>
+        <h3>Peirce's Method of Science in Action</h3>
+        <p>Pay attention to what the counter-feed did that the original feed didn't.</p>
+        <p>It cited specific, verifiable sources with named studies, authors, and years, not vague appeals to "research shows." You could actually look these up and evaluate them yourself.</p>
+        <p>It acknowledged uncertainty and nuance. Several posts explicitly noted what the opposing view gets right, or where the evidence is genuinely mixed. The original feed treated the topic as completely settled.</p>
+        <p>It included self-correction. The counter-feed featured people who changed their minds based on evidence. The original feed only showed unwavering confidence.</p>
+        <p>And the engagement numbers were much lower. That's realistic. Nuanced content performs worse on algorithmic platforms because certainty is more engaging than uncertainty. The algorithm has a built-in bias against the scientific method.</p>
+      </div>
+
+      <div class="reveal-section">
+        <div class="reveal-section-label">The Core Problem</div>
+        <h3>Why Algorithms Can't Fix Themselves</h3>
+        <p>The counter-feed showed what Peirce's method of science might look like as social media content. But here's the thing: on a real platform, this content would almost never reach you.</p>
+        <p>Algorithmic feeds optimize for engagement. The method of science is less engaging than the methods of tenacity, authority, and a priori reasoning. Uncertainty doesn't go viral. Nuance doesn't get shared. Admitting you were wrong doesn't get likes.</p>
+        <p>This means algorithmic platforms don't just happen to promote Peirce's non-scientific methods. They can't promote the scientific method at scale even if they wanted to. The incentive structure of engagement-driven platforms is at odds with the epistemological standards Peirce argued are necessary for genuine knowledge.</p>
+      </div>
+
+      <div class="reveal-quote">
+        <p>"To satisfy our doubts, therefore, it is necessary that a method should be found by which our beliefs may be determined by nothing human, but by some external permanency."</p>
+        <cite>— Charles Sanders Peirce, "The Fixation of Belief" (1877)</cite>
+      </div>
+
+      <div class="reveal-section">
+        <div class="reveal-section-label">Your Journey</div>
+        <div class="belief-shift">
+          <div class="belief-shift-box">
+            <div class="belief-shift-label">Before Any Content</div>
+            <div class="belief-shift-value">${currentTopic.presurvey.options[interactions.presurveyAnswer]}</div>
+          </div>
+          <div class="belief-shift-arrow">→</div>
+          <div class="belief-shift-box" style="border-color: var(--accent);">
+            <div class="belief-shift-label">After Echo Chamber</div>
+            <div class="belief-shift-value" style="color:var(--accent);">${currentTopic.checkpoint.options[interactions.checkpointAnswer]}</div>
+          </div>
+          <div class="belief-shift-arrow">→</div>
+          <div class="belief-shift-box" style="border-color: var(--green);">
+            <div class="belief-shift-label">After Counter-Feed</div>
+            <div class="belief-shift-value" style="color:var(--green);">You decide.</div>
+          </div>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);text-align:center;line-height:1.7;max-width:480px;margin:0 auto;">The method of science doesn't tell you what to believe. It gives you the tools and evidence to form beliefs that can hold up under scrutiny. The difference between belief and knowledge isn't about certainty. It's about whether you arrived at your position through critical inquiry or algorithmic reinforcement.</p>
+      </div>
+
+      <div class="reveal-section">
+        <div class="reveal-section-label">A Necessary Disclaimer</div>
+        <h3>The Counter-Feed Is Also a Curated Feed</h3>
+        <p>It would be dishonest not to acknowledge this: the counter-feed was also designed by someone with a point of view. It chose which studies to show, which voices to include, and how to frame the topic. It was more rigorous than the echo chamber, but it was still a curated experience, not the method of science itself.</p>
+        <p>This gets at a deeper point in Peirce's argument. The method of science is not a set of correct beliefs. It is a process: an ongoing, self-correcting practice of testing ideas against reality and revising them when the evidence demands it. No feed and no algorithm can replicate that process. It takes sustained effort, intellectual humility, and a willingness to sit with ideas that make you uncomfortable.</p>
+        <p>What this simulation can do is show you the difference between a system designed to fix your beliefs and one designed to test them. The rest is up to you.</p>
+      </div>
+
+      <div class="reveal-section">
+        <div class="reveal-section-label">About This Project</div>
+        <h3>The Belief Machine</h3>
+        <p>This interactive simulation was built as a final project for PHIL 1145: Technology and Human Values at Northeastern University. The central argument is that algorithmic platforms shape belief formation in ways that closely resemble what Charles Sanders Peirce called non-scientific methods of fixing belief, particularly the methods of tenacity (repetition breeding familiarity), authority (deference to perceived experts), and a priori reasoning (accepting what seems intellectually agreeable without empirical testing).</p>
+        <p>The project draws on three philosophical sources. Peirce's "The Fixation of Belief" (1877) provides the core framework: his taxonomy of four methods people use to settle doubt, and his argument that only the method of science, which submits beliefs to external, publicly testable reality, can produce genuine knowledge. David Hume's account of habit and custom explains the psychological mechanism that makes algorithmic repetition so effective. For Hume, the mind treats frequent exposure as a regularity of experience and generates belief through familiarity rather than reasoning. John Stuart Mill's defense of free discourse in <em>On Liberty</em> (1859) adds the political dimension. Mill argued that truth requires the open collision of competing ideas, and that beliefs held without exposure to opposition become "dead dogma," accepted without understanding. Algorithmic feeds produce exactly this condition, not through censorship, but by omitting dissenting viewpoints entirely.</p>
+        <p>The simulation tries to make these arguments experiential rather than just explanatory. By placing users inside a simulated algorithmic feed before revealing the philosophical analysis, the goal is to create a first-person encounter with the epistemological dynamics that Peirce, Hume, and Mill describe, and to show that the gap between belief and knowledge is not abstract. It is something actively produced by the technologies we use every day.</p>
+      </div>
+
+      <div class="reveal-section">
+        <div class="reveal-section-label">Bibliography</div>
+        <p>Peirce, Charles Sanders. "The Fixation of Belief." <em>Popular Science Monthly</em> 12 (November 1877): 1–15.</p>
+        <p>Hume, David. <em>An Enquiry Concerning Human Understanding</em>. 1748. Section V: "Sceptical Solution of These Doubts."</p>
+        <p>Mill, John Stuart. <em>On Liberty</em>. London: John W. Parker and Son, 1859. Chapter II: "Of the Liberty of Thought and Discussion."</p>
+        <p>Hasher, Lynn, David Goldstein, and Thomas Toppino. "Frequency and the Conference of Referential Validity." <em>Journal of Verbal Learning and Verbal Behavior</em> 16, no. 1 (1977): 107–112.</p>
+        <p>Pencavel, John. "The Productivity of Working Hours." <em>The Economic Journal</em> 125, no. 589 (2014): 2052–2076.</p>
+      </div>
+
+      <button class="reveal-reset" onclick="resetExperience()" style="margin-top:40px;">Try Another Topic</button>
+    `;
+
+    fs.scrollTop = 0;
+  }, 300);
+}
+
+function resetExperience() {
+  // Reset everything
+  currentTopic = null;
+  currentPostIndex = 0;
+  counterPostIndex = 0;
+  beliefScore = 0;
+  interactions = { liked: [], counterLiked: [], timePerPost: [], totalTime: 0, startTime: null, checkpointAnswer: null, presurveyAnswer: null };
+  isTransitioning = false;
+
+  document.getElementById('reveal-screen').classList.remove('active');
+  document.getElementById('counterfeed-screen').classList.remove('active');
+  document.getElementById('final-screen').classList.remove('active');
+  document.getElementById('belief-fill').style.width = '0%';
+  document.getElementById('counter-belief-fill').style.width = '0%';
+
+  setTimeout(() => {
+    const ts = document.getElementById('topic-screen');
+    ts.classList.add('active');
+  }, 300);
+}
+</script>
+</body>
+</html>
